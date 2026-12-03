@@ -68,11 +68,13 @@ RUN --mount=type=cache,target=/storyden/.next/cache \
 # RUNTIME IMAGE
 #
 
-FROM node AS runner
+FROM docker.io/alpine:3.24 AS runner
 WORKDIR /storyden
 
 RUN apk upgrade --no-cache && \
-    rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+    apk add --no-cache libstdc++ libgcc libatomic
+
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
 
 ENV NODE_ENV=production
 
