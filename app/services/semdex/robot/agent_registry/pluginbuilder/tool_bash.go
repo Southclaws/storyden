@@ -33,6 +33,9 @@ func (a *Agent) RunBash(ctx context.Context, in RunBashInput) (CommandResult, er
 	if !pluginBuilderAllowUntrustedCommandsFromContext(ctx) {
 		return CommandResult{}, errors.New("active workspace does not allow untrusted commands")
 	}
+	if err := authoriseCodeExecution(ctx); err != nil {
+		return CommandResult{}, err
+	}
 	if in.Command == "" {
 		return CommandResult{}, errors.New("command is required")
 	}

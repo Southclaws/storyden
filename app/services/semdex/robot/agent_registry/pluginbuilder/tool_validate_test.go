@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/Southclaws/storyden/app/resources/rbac"
 	localworkspace "github.com/Southclaws/storyden/app/services/semdex/robot/workspaceprovider/local"
 )
 
@@ -440,7 +441,7 @@ func TestIncompleteImplementationMarkerRejectsCannedRobotSummaries(t *testing.T)
 }
 
 func TestValidateRunsFullChecks(t *testing.T) {
-	ctx := context.Background()
+	ctx := memberContext(rbac.PermissionAdministrator)
 	workspace, err := localworkspace.NewWorkspace(t.TempDir())
 	require.NoError(t, err)
 
