@@ -138,6 +138,9 @@ func (a *Agent) GoTidy(ctx context.Context) (CommandResult, error) {
 }
 
 func (a *Agent) GoTest(ctx context.Context, in GoTestInput) (CommandResult, error) {
+	if err := authoriseCodeExecution(ctx); err != nil {
+		return CommandResult{}, err
+	}
 	workspace, err := a.Workspace(ctx)
 	if err != nil {
 		return CommandResult{}, err
