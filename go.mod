@@ -140,7 +140,7 @@ require (
 	github.com/Masterminds/semver/v3 v3.5.0 // indirect
 	github.com/Masterminds/sprig/v3 v3.3.0 // indirect
 	github.com/RoaringBitmap/roaring/v2 v2.30.0 // indirect
-	github.com/Southclaws/schemancer v1.2.1-0.20260728191127-dce16f80a18f // indirect
+	github.com/Southclaws/schemancer v1.2.1-0.20261010153338-b820650cc05a // indirect
 	github.com/alecthomas/chroma/v2 v2.27.0 // indirect
 	github.com/andybalholm/brotli v1.2.8 // indirect
 	github.com/andybalholm/cascadia v1.3.5 // indirect
