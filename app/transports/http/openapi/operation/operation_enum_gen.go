@@ -107,8 +107,6 @@ var (
 	OperationIDWebAuthnMakeCredential                         = OperationID{`WebAuthnMakeCredential`}
 	OperationIDWebAuthnGetAssertion                           = OperationID{`WebAuthnGetAssertion`}
 	OperationIDWebAuthnMakeAssertion                          = OperationID{`WebAuthnMakeAssertion`}
-	OperationIDPhoneRequestCode                               = OperationID{`PhoneRequestCode`}
-	OperationIDPhoneSubmitCode                                = OperationID{`PhoneSubmitCode`}
 	OperationIDAccessKeyList                                  = OperationID{`AccessKeyList`}
 	OperationIDAccessKeyCreate                                = OperationID{`AccessKeyCreate`}
 	OperationIDAccessKeyDelete                                = OperationID{`AccessKeyDelete`}
@@ -518,10 +516,6 @@ func NewOperationID(__iNpUt__ string) (OperationID, error) {
 		return OperationIDWebAuthnGetAssertion, nil
 	case string(`WebAuthnMakeAssertion`):
 		return OperationIDWebAuthnMakeAssertion, nil
-	case string(`PhoneRequestCode`):
-		return OperationIDPhoneRequestCode, nil
-	case string(`PhoneSubmitCode`):
-		return OperationIDPhoneSubmitCode, nil
 	case string(`AccessKeyList`):
 		return OperationIDAccessKeyList, nil
 	case string(`AccessKeyCreate`):

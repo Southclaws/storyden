@@ -14,13 +14,9 @@ export function useAuthMethodSettings() {
 
   const { active, available } = data;
 
-  const { password, phone, oauth } = groupAuthProviders(available);
+  const { password, oauth } = groupAuthProviders(available);
 
-  const {
-    password: passwordActive,
-    phone: phoneActive,
-    methods,
-  } = groupAuthMethods(active);
+  const { password: passwordActive, methods } = groupAuthMethods(active);
 
   // Remove any OAuth providers that are already active
   const availableOAuth = oauth.filter((v) => {
@@ -34,12 +30,10 @@ export function useAuthMethodSettings() {
     data: {
       available: {
         password,
-        phone,
         oauth: sorted,
       },
       active: {
         password: passwordActive ?? [],
-        phone: phoneActive ?? [],
         methods,
       },
     },

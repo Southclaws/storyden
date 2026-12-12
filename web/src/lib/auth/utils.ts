@@ -15,19 +15,12 @@ import { filterWithLink } from "./oauth";
 const groupProviders = keyBy<AuthProvider>("provider");
 
 export function groupAuthProviders(providers: AuthProviderList) {
-  // pull out password and phone, if present, the rest are OAuth2 providers.
-  const {
-    password,
-    phone,
-    webauthn: _webauthn,
-    ...rest
-  } = groupProviders(providers);
+  const { password, webauthn: _webauthn, ...rest } = groupProviders(providers);
 
   const oauth = filterWithLink(values(rest));
 
   return {
     password: Boolean(password),
-    phone: Boolean(phone),
     oauth,
   };
 }
@@ -35,16 +28,10 @@ export function groupAuthProviders(providers: AuthProviderList) {
 const groupMethods = groupBy((v: AccountAuthMethod) => v.provider.provider);
 
 export function groupAuthMethods(methods: AccountAuthMethodList) {
-  const {
-    password,
-    phone,
-    webauthn: _webauthn,
-    ...rest
-  } = groupMethods(methods);
+  const { password, webauthn: _webauthn, ...rest } = groupMethods(methods);
 
   return {
     password: password,
-    phone: phone,
     methods: flatten(values(rest)),
   };
 }

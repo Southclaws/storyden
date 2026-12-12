@@ -9,7 +9,6 @@ const (
 	capabilityGenAI       capabilityEnum = `gen_ai`
 	capabilitySemdex      capabilityEnum = `semdex`
 	capabilityEmailClient capabilityEnum = `email_client`
-	capabilitySMSClient   capabilityEnum = `sms_client`
 	capabilityOAuth       capabilityEnum = `oauth`
 	capabilityRobots      capabilityEnum = `robots`
 )

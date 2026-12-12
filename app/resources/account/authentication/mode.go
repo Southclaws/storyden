@@ -17,12 +17,7 @@ type modeEnum string
 //
 // Email enables the use of either email+password or email+verification methods
 // which is the most common but requires an email provider to be configured.
-//
-// Phone enables the use of the phone number+verification method which is best
-// suited to mobile-first use-cases and WhatsApp integration. This mode requires
-// a phone SMS API provider to be configured for the instance in order to work.
 const (
 	modeHandle modeEnum = "handle" // Username (default)
 	modeEmail  modeEnum = "email"  // Email address
-	modePhone  modeEnum = "phone"  // Phone number
 )

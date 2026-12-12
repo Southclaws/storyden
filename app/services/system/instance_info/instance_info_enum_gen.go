@@ -16,7 +16,6 @@ var (
 	CapabilityGenAI       = Capability{capabilityGenAI}
 	CapabilitySemdex      = Capability{capabilitySemdex}
 	CapabilityEmailClient = Capability{capabilityEmailClient}
-	CapabilitySMSClient   = Capability{capabilitySMSClient}
 	CapabilityOAuth       = Capability{capabilityOAuth}
 	CapabilityRobots      = Capability{capabilityRobots}
 )
@@ -66,8 +65,6 @@ func NewCapability(__iNpUt__ string) (Capability, error) {
 		return CapabilitySemdex, nil
 	case string(capabilityEmailClient):
 		return CapabilityEmailClient, nil
-	case string(capabilitySMSClient):
-		return CapabilitySMSClient, nil
 	case string(capabilityOAuth):
 		return CapabilityOAuth, nil
 	case string(capabilityRobots):

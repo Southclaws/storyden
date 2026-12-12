@@ -89,7 +89,7 @@ export const Disabled: Story = {
         <RadioGroup.ItemText>Available option</RadioGroup.ItemText>
         <RadioGroup.ItemHiddenInput />
       </RadioGroup.Item>
-      <RadioGroup.Item value="phone" disabled>
+      <RadioGroup.Item value="unavailable" disabled>
         <RadioGroup.ItemControl />
         <RadioGroup.ItemText>Unavailable option</RadioGroup.ItemText>
         <RadioGroup.ItemHiddenInput />

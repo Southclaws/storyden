@@ -101,20 +101,14 @@ export function useAuthenticationSettingsForm(props: Props) {
 
   const availableModes: AuthenticationModeDetailEnabled[] =
     AuthenticationModeList.map((m) => {
-      switch (m.value) {
-        case "handle":
-          return { ...m, enabled: true };
-        case "email":
-          return {
-            ...m,
-            enabled: capabilities.has("email_client"),
-          };
-        case "phone":
-          return {
-            ...m,
-            enabled: capabilities.has("sms_client"),
-          };
+      if (m.value === "handle") {
+        return { ...m, enabled: true };
       }
+
+      return {
+        ...m,
+        enabled: capabilities.has("email_client"),
+      };
     });
 
   return {

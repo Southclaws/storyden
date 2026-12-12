@@ -382,14 +382,6 @@ func (m *Mapping) WebAuthnMakeAssertion() (bool, *rbac.Permission) {
 	return false, nil // Public
 }
 
-func (m *Mapping) PhoneRequestCode() (bool, *rbac.Permission) {
-	return false, nil // Public
-}
-
-func (m *Mapping) PhoneSubmitCode() (bool, *rbac.Permission) {
-	return false, nil // Public
-}
-
 func (m *Mapping) AccessKeyList() (bool, *rbac.Permission) {
 	return true, &rbac.PermissionUsePersonalAccessKeys
 }

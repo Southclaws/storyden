@@ -16,7 +16,6 @@ export const InstanceCapability = {
   gen_ai: "gen_ai",
   semdex: "semdex",
   email_client: "email_client",
-  sms_client: "sms_client",
   oauth: "oauth",
   robots: "robots",
 } as const;
