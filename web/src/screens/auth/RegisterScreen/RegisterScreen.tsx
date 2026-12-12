@@ -5,7 +5,6 @@ import { VStack, styled } from "@/styled-system/jsx";
 
 import { RegisterEmailForm } from "./RegisterEmail/RegisterEmailForm";
 import { RegisterHandleForm } from "./RegisterHandle/RegisterHandleForm";
-import { RegisterPhoneForm } from "./RegisterPhone/RegisterPhoneForm";
 
 type Props = {
   invitationID?: string;
@@ -53,9 +52,6 @@ export async function RegisterScreen({
 
     case AuthMode.email:
       return <RegisterEmailForm invitationID={invitationID} />;
-
-    case AuthMode.phone:
-      return <RegisterPhoneForm />;
 
     default:
       console.error("no authentication modes available");

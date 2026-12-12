@@ -3911,7 +3911,7 @@ commands:
         - `description` (string).
         - `content` (string).
         - `accent_colour` (string).
-        - `authentication_mode` (string): `handle`, `email`, `phone`.
+        - `authentication_mode` (string): `handle`, `email`.
         - `registration_mode` (string): `public`, `invitation`, `disabled`.
         - `services` (object).
         - `metadata` (object).

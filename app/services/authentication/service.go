@@ -21,7 +21,6 @@ import (
 	"github.com/Southclaws/storyden/app/services/authentication/provider/oauth/keycloak"
 	"github.com/Southclaws/storyden/app/services/authentication/provider/password"
 	"github.com/Southclaws/storyden/app/services/authentication/provider/password/password_reset"
-	"github.com/Southclaws/storyden/app/services/authentication/provider/phone"
 	"github.com/Southclaws/storyden/app/services/authentication/provider/webauthn"
 	"github.com/Southclaws/storyden/app/services/authentication/session"
 )
@@ -44,7 +43,6 @@ func Build() fx.Option {
 			github.New,
 			discord.New,
 			keycloak.New,
-			phone.New,
 		),
 		fx.Provide(email_verify.New),
 		fx.Provide(password_reset.NewTokenProvider, password_reset.NewEmailResetter),
@@ -63,7 +61,6 @@ func New(
 	gh *github.Provider,
 	dp *discord.Provider,
 	kc *keycloak.Provider,
-	pp *phone.Provider,
 ) *Manager {
 	providers := []Provider{
 		pw,
@@ -73,7 +70,6 @@ func New(
 		gh,
 		dp,
 		kc,
-		pp,
 	}
 
 	logger.Debug("initialised auth providers",

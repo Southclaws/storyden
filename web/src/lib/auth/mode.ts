@@ -4,7 +4,6 @@ import * as z from "@/lib/validation";
 export const AuthenticationModeTable: { [K in AuthMode]: string } = {
   handle: "handle",
   email: "email",
-  phone: "phone",
 };
 
 const AuthenticationModes = Object.keys(
@@ -35,12 +34,6 @@ export const AuthenticationModeDetails: Record<
     name: "Email",
     description:
       "Email authentication is the most flexible and common mode. Members register and log in with their email address and password. This mode requires an email client to be configured. Members can reset their password by themselves and administrators have a contact method for members.",
-  },
-  [AuthMode.phone]: {
-    value: AuthMode.phone,
-    name: "Phone",
-    description:
-      "This mode enforces members to register and log in with their just their phone number via one-time verification codes instead of passwords. It's recommended for communities that are mobile-first and requires an SMS client to be configured.",
   },
 };
 

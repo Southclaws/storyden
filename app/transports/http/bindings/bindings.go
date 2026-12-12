@@ -71,7 +71,6 @@ type Bindings struct {
 	Roles
 	Authentication
 	WebAuthn
-	PhoneAuth
 	Accounts
 	Invitations
 	Notifications
@@ -110,7 +109,6 @@ func bindingsProviders() fx.Option {
 		NewRoles,
 		NewAuthentication,
 		NewWebAuthn,
-		NewPhoneAuth,
 		NewAccounts,
 		NewInvitations,
 		NewNotifications,

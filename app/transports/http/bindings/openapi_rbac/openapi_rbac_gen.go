@@ -98,8 +98,6 @@ type OperationPermissions interface {
 	WebAuthnMakeCredential() (bool, *rbac.Permission)
 	WebAuthnGetAssertion() (bool, *rbac.Permission)
 	WebAuthnMakeAssertion() (bool, *rbac.Permission)
-	PhoneRequestCode() (bool, *rbac.Permission)
-	PhoneSubmitCode() (bool, *rbac.Permission)
 	AccessKeyList() (bool, *rbac.Permission)
 	AccessKeyCreate() (bool, *rbac.Permission)
 	AccessKeyDelete() (bool, *rbac.Permission)
@@ -474,10 +472,6 @@ func GetOperationPermission(optable OperationPermissions, op string) (bool, *rba
 		return optable.WebAuthnGetAssertion()
 	case "WebAuthnMakeAssertion":
 		return optable.WebAuthnMakeAssertion()
-	case "PhoneRequestCode":
-		return optable.PhoneRequestCode()
-	case "PhoneSubmitCode":
-		return optable.PhoneSubmitCode()
 	case "AccessKeyList":
 		return optable.AccessKeyList()
 	case "AccessKeyCreate":

@@ -354,33 +354,6 @@ type Config struct {
 	OAuthCIMDAllowInsecureFetch bool
 
 	// -
-	// SMS
-	// -
-
-	/*
-	   Either:
-
-	   - unset (default) for no SMS sending. SMS sending is not a requirement for a production deployment.
-	   - `twilio` for Twilio based SMS sending.
-	   - `mock` for logging SMS to the console. Only useful for Storyden developers and testing.
-	*/
-	SMSProvider string
-	/*
-	   The account SID for the Twilio account.
-
-	   This is typically a long string of characters that you can view in the Twilio dashboard.
-	*/
-	TwilioAccountSID string
-	// The phone number that will be used as the sender number for SMS sent via Twilio.
-	TwilioPhoneNumber string
-	/*
-	   The auth token for the Twilio account. This is required for sending SMS via Twilio.
-
-	   This is typically a long string of characters that you can generate in the Twilio dashboard.
-	*/
-	TwilioAuthToken string
-
-	// -
 	// Assets/file storage
 	// -
 
@@ -1284,34 +1257,6 @@ func load(lookup func(string) (string, bool)) (Config, error) {
 			}
 
 			c.OAuthCIMDAllowInsecureFetch = parsed
-		}
-	}
-
-	{
-		value, present := lookup("SMS_PROVIDER")
-		if present {
-			c.SMSProvider = value
-		}
-	}
-
-	{
-		value, present := lookup("TWILIO_ACCOUNT_SID")
-		if present {
-			c.TwilioAccountSID = value
-		}
-	}
-
-	{
-		value, present := lookup("TWILIO_PHONE_NUMBER")
-		if present {
-			c.TwilioPhoneNumber = value
-		}
-	}
-
-	{
-		value, present := lookup("TWILIO_AUTH_TOKEN")
-		if present {
-			c.TwilioAuthToken = value
 		}
 	}
 

@@ -17,9 +17,6 @@ export async function PasswordResetScreen() {
     case AuthMode.email:
       return <PasswordResetEmailScreen />;
 
-    case AuthMode.phone:
-      return <Warning />;
-
     default:
       return <Unready error="No authentication modes are currently enabled." />;
   }

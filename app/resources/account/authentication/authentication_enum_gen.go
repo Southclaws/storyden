@@ -14,7 +14,6 @@ type Mode struct {
 var (
 	ModeHandle = Mode{modeHandle}
 	ModeEmail  = Mode{modeEmail}
-	ModePhone  = Mode{modePhone}
 )
 
 func (r Mode) Format(f fmt.State, verb rune) {
@@ -29,8 +28,6 @@ func (r Mode) Format(f fmt.State, verb rune) {
 			fmt.Fprint(f, "Username (default)")
 		case ModeEmail:
 			fmt.Fprint(f, "Email address")
-		case ModePhone:
-			fmt.Fprint(f, "Phone number")
 		default:
 			fmt.Fprint(f, "")
 		}
@@ -69,8 +66,6 @@ func NewMode(__iNpUt__ string) (Mode, error) {
 		return ModeHandle, nil
 	case string(modeEmail):
 		return ModeEmail, nil
-	case string(modePhone):
-		return ModePhone, nil
 	default:
 		return Mode{}, fmt.Errorf("invalid value for type 'Mode': '%s'", __iNpUt__)
 	}
@@ -83,7 +78,6 @@ type Service struct {
 var (
 	ServicePassword      = Service{servicePassword}
 	ServiceEmailVerify   = Service{serviceEmailVerify}
-	ServicePhoneVerify   = Service{servicePhoneVerify}
 	ServiceWebAuthn      = Service{serviceWebAuthn}
 	ServiceAccessKey     = Service{serviceAccessKey}
 	ServiceOAuthGoogle   = Service{serviceOAuthGoogle}
@@ -104,8 +98,6 @@ func (r Service) Format(f fmt.State, verb rune) {
 			fmt.Fprint(f, "Password + either username or email")
 		case ServiceEmailVerify:
 			fmt.Fprint(f, "Email + verification code")
-		case ServicePhoneVerify:
-			fmt.Fprint(f, "Phone number + verification code")
 		case ServiceWebAuthn:
 			fmt.Fprint(f, "WebAuthn/Passkey")
 		case ServiceAccessKey:
@@ -156,8 +148,6 @@ func NewService(__iNpUt__ string) (Service, error) {
 		return ServicePassword, nil
 	case string(serviceEmailVerify):
 		return ServiceEmailVerify, nil
-	case string(servicePhoneVerify):
-		return ServicePhoneVerify, nil
 	case string(serviceWebAuthn):
 		return ServiceWebAuthn, nil
 	case string(serviceAccessKey):

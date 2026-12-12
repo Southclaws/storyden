@@ -16,7 +16,6 @@ import (
 	"github.com/Southclaws/storyden/internal/infrastructure/pubsub"
 	"github.com/Southclaws/storyden/internal/infrastructure/rate"
 	"github.com/Southclaws/storyden/internal/infrastructure/redis"
-	"github.com/Southclaws/storyden/internal/infrastructure/sms"
 	"github.com/Southclaws/storyden/internal/infrastructure/vector/pinecone"
 	"github.com/Southclaws/storyden/internal/infrastructure/webauthn"
 	"github.com/Southclaws/storyden/internal/infrastructure/webpush"
@@ -31,7 +30,6 @@ func Build() fx.Option {
 		cache.Build(),
 		fx.Provide(rate.NewFactory),
 		mailer.Build(),
-		sms.Build(),
 		fx.Provide(webauthn.New),
 		object.Build(),
 		frontend.Build(),

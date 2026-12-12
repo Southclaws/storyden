@@ -106,10 +106,6 @@ func (p *Provider) get(ctx context.Context, settings *settings.Settings) (*Info,
 		caps = append(caps, CapabilityEmailClient)
 	}
 
-	if p.config.SMSProvider != "" {
-		caps = append(caps, CapabilitySMSClient)
-	}
-
 	if p.config.OAuthEnabled {
 		caps = append(caps, CapabilityOAuth)
 	}
@@ -170,13 +166,6 @@ func (p Provider) selfHeal(ctx context.Context, set *settings.Settings) (*settin
 			set, err = p.settings.Set(ctx, *set)
 		}
 
-	case authentication.ModePhone:
-		// TODO: Implement phone auth check
-		// if p.config.SMSProvider == "" {
-		// 	p.logger.Warn("Phone authentication mode is enabled but no SMS provider is configured - resetting auth mode to handle")
-		// 	current.AuthenticationMode = opt.New(authentication.ModeHandle)
-		// 	current, err = p.settings.Set(ctx, *current)
-		// }
 	}
 
 	return set, err

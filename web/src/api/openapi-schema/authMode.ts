@@ -13,5 +13,4 @@ export type AuthMode = (typeof AuthMode)[keyof typeof AuthMode];
 export const AuthMode = {
   handle: "handle",
   email: "email",
-  phone: "phone",
 } as const;

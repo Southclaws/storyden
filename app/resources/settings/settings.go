@@ -28,7 +28,7 @@ type Settings struct {
 	Content opt.Optional[datagraph.Content]
 
 	// AccentColour is used for controlling frontend brand colour usage. Despite
-	// being frontend-specific, it may be used for backend email/SMS templates.
+	// being frontend-specific, it may be used for backend email templates.
 	AccentColour opt.Optional[string]
 
 	// Public is intended to be used to configure public access to the API. If
