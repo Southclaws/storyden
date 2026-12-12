@@ -25,7 +25,9 @@ RUN --mount=type=cache,target=/go/pkg/mod/ \
     -ldflags "${STORYDEN_VERSION:+-X=github.com/Southclaws/storyden/internal/config.Version=$STORYDEN_VERSION}" \
     -o /server/storyden-api ./cmd/backend
 
-FROM docker.io/node:26.13.0-alpine3.24 AS base
+FROM docker.io/node:26.13.0-alpine3.24 AS node
+
+FROM node AS base
 
 RUN npm install --global --ignore-scripts corepack@0.36.0 && corepack enable
 
@@ -66,8 +68,13 @@ RUN --mount=type=cache,target=/storyden/.next/cache \
 # RUNTIME IMAGE
 #
 
-FROM base AS runner
+FROM docker.io/alpine:3.24 AS runner
 WORKDIR /storyden
+
+RUN apk upgrade --no-cache && \
+    apk add --no-cache libstdc++ libgcc libatomic
+
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
 
 ENV NODE_ENV=production
 
