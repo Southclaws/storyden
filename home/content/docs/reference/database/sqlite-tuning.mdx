@@ -1,0 +1,201 @@
+---
+title: SQLite tuning
+description: Understand "database is locked" errors and tune SQLite via DATABASE_URL
+---
+
+Storyden's SQLite support works out of the box, but SQLite's own defaults were picked for compatibility, not for a busy web server. If your logs show `database is locked (5) (SQLITE_BUSY)`, or you just want to get more out of a single-server install, this page explains what's going on and which `DATABASE_URL` parameters to change.
+
+Nothing on this page is specific to Storyden. It's general SQLite behaviour, so the [SQLite documentation](https://www.sqlite.org/docs.html) is the authority. Links to the relevant sections are included throughout.
+
+## TL;DR
+
+Use this `DATABASE_URL`, adjusting the path for your deployment:
+
+```bash
+DATABASE_URL="sqlite://data/data.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_txlock=immediate"
+```
+
+Read [Switching to WAL mode](#switching-to-wal-mode) before you apply it to an existing database, because it changes which files you need to back up.
+
+## What "database is locked" means
+
+The full error looks like this:
+
+```
+database is locked (5) (SQLITE_BUSY)
+```
+
+`5` is the SQLite result code [`SQLITE_BUSY`](https://www.sqlite.org/rescode.html#busy):
+
+> The SQLITE_BUSY result code indicates that the database file could not be written (or in some cases read) because of concurrent activity by some other database connection, usually a database connection in a separate process.
+
+SQLite allows only one writer at a time. When a connection wants a lock that another connection holds, SQLite either waits (if a [busy timeout](https://www.sqlite.org/pragma.html#pragma_busy_timeout) is set) or gives up immediately. `SQLITE_BUSY` means it gave up.
+
+This is different from [`SQLITE_LOCKED`](https://www.sqlite.org/rescode.html#locked) (code `6`), which is a conflict inside a single connection. SQLITE_BUSY is always about two connections competing for the same file. Those connections can come from one Storyden process, because Storyden keeps a pool of them.
+
+You may also see `database is locked (517)`. That's [`SQLITE_BUSY_SNAPSHOT`](https://www.sqlite.org/rescode.html#busy_snapshot), a variant that only happens in WAL mode and is covered [below](#_txlockimmediate).
+
+### Why it happens even with a busy timeout
+
+You'd expect a long enough busy timeout to make the error go away. It often doesn't, for two reasons.
+
+**1. The default journal mode lets writers block readers.** SQLite starts in `DELETE` [journal mode](https://www.sqlite.org/pragma.html#pragma_journal_mode), which uses a rollback journal. In this mode, a connection about to write takes a [PENDING lock](https://www.sqlite.org/lockingv3.html#pending_lock), and:
+
+> No new SHARED locks are permitted against the database if a PENDING lock is active, though existing SHARED locks are allowed to continue.
+
+So a single slow write, or a slow read that holds up a writer, stops every other connection from reading. Storyden runs several background loops that query the database every second (Trail triggers, the job runner, the mail queue). Those loops are usually the first to notice and log the error. They're often not what's holding the lock.
+
+**2. Some lock conflicts skip the busy timeout entirely.** By default, a transaction is [`DEFERRED`](https://www.sqlite.org/lang_transaction.html#immediate). It starts as a read and upgrades to a write on its first `INSERT`/`UPDATE`/`DELETE`. If two connections both read and then both try to upgrade, neither can continue. The [busy handler documentation](https://www.sqlite.org/c3ref/busy_handler.html) explains what SQLite does then:
+
+> If SQLite determines that invoking the busy handler could result in a deadlock, it will go ahead and return SQLITE_BUSY to the application instead of invoking the busy handler.
+
+Many of Storyden's transactions read some rows and then write. Under concurrent load, some of them get `SQLITE_BUSY` instantly, however high you set `busy_timeout`.
+
+WAL mode fixes the first problem and `_txlock=immediate` fixes the second.
+
+## How the DATABASE_URL is parsed
+
+Storyden does not use the C SQLite library or [`mattn/go-sqlite3`](https://github.com/mattn/go-sqlite3). It uses [`modernc.org/sqlite`](https://pkg.go.dev/modernc.org/sqlite), a pure-Go translation of SQLite, through the [`glebarez/go-sqlite`](https://github.com/glebarez/go-sqlite) `database/sql` driver. That's why Storyden builds as a single static binary without cgo. The catch is that **connection parameters use a different syntax** from the one in most SQLite + Go guides online.
+
+Storyden removes the `sqlite://` (or `sqlite3://`) prefix and passes the rest straight to the driver. The driver splits off the query string and handles three parameters:
+
+| Parameter      | Format                     | Behaviour                                                                                                               |
+| -------------- | -------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `_pragma`      | `_pragma=name(value)`      | Runs `PRAGMA name(value)` on every new connection. Repeat the parameter once per pragma. Pragmas run in the order given. |
+| `_txlock`      | `deferred`, `immediate` or `exclusive` | The mode for `BEGIN` on every transaction. Defaults to SQLite's own default, which is `deferred`.             |
+| `_time_format` | `sqlite`                   | Changes how time values are written. **Do not set this for Storyden.**                                                  |
+
+Anything else is **silently ignored**. That includes the `mattn/go-sqlite3` style parameters found in a lot of blog posts and Stack Overflow answers:
+
+| mattn/go-sqlite3 (ignored by Storyden) | Storyden equivalent           |
+| -------------------------------------- | ----------------------------- |
+| `_foreign_keys=1` or `_fk=1`           | `_pragma=foreign_keys(1)`     |
+| `_busy_timeout=10000`                  | `_pragma=busy_timeout(10000)` |
+| `_journal_mode=WAL` or `_journal=WAL`  | `_pragma=journal_mode(WAL)`   |
+| `_synchronous=NORMAL` or `_sync=1`     | `_pragma=synchronous(NORMAL)` |
+| `_txlock=immediate`                    | `_txlock=immediate` (same)    |
+| `_cache_size=-32000`                   | `_pragma=cache_size(-32000)`  |
+
+<Callout type="warn">
+  Always keep `_pragma=foreign_keys(1)` in a custom `DATABASE_URL`. SQLite
+  leaves [foreign key
+  enforcement](https://www.sqlite.org/pragma.html#pragma_foreign_keys) off by
+  default, and the driver doesn't turn it on for you. Without it, deleting
+  content can leave orphaned rows behind.
+</Callout>
+
+### Quoting
+
+`&` and `(` mean something to your shell, so always quote the whole value:
+
+```bash
+export DATABASE_URL="sqlite:///var/lib/storyden/data.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_txlock=immediate"
+```
+
+In Docker Compose:
+
+```yaml
+services:
+  storyden:
+    image: ghcr.io/southclaws/storyden
+    environment:
+      DATABASE_URL: "sqlite://data/data.db?_pragma=foreign_keys(1)&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)&_pragma=synchronous(NORMAL)&_txlock=immediate"
+    volumes:
+      - ./data:/storyden/data
+```
+
+Relative paths are resolved from the working directory, which is `/storyden` in the official image. So `sqlite://data/data.db` points at `/storyden/data/data.db`, inside the image's data volume. For an absolute path, use three slashes: `sqlite:///var/lib/storyden/data.db`.
+
+## Recommended settings
+
+### `busy_timeout(10000)`
+
+[`PRAGMA busy_timeout`](https://www.sqlite.org/pragma.html#pragma_busy_timeout) sets how many milliseconds a connection keeps retrying a lock before it returns `SQLITE_BUSY`. The driver already sets `5000` (5 seconds) on every connection before your own pragmas run. Raising it to 10 seconds gives requests more room when there's a burst of writes.
+
+Place it before `journal_mode` so it's in effect while the journal mode is being set.
+
+### `journal_mode(WAL)`
+
+[Write-ahead logging](https://www.sqlite.org/wal.html) is the most important change for a web server:
+
+> WAL provides more concurrency as readers do not block writers and a writer does not block readers. Reading and writing can proceed concurrently.
+
+There's still [only one writer at a time](https://www.sqlite.org/wal.html#concurrency), but reads no longer queue behind writes. A forum is mostly reads, so it benefits a lot.
+
+WAL is [persistent](https://www.sqlite.org/pragma.html#pragma_journal_mode). Once a database is switched, it stays in WAL mode even if you later remove the parameter. See [Switching to WAL mode](#switching-to-wal-mode).
+
+### `synchronous(NORMAL)`
+
+[`PRAGMA synchronous`](https://www.sqlite.org/pragma.html#pragma_synchronous) defaults to `FULL`, which calls `fsync` on every commit. In WAL mode, `NORMAL` is the setting SQLite recommends:
+
+> WAL mode is safe from corruption with synchronous=NORMAL [...] WAL mode is always consistent with synchronous=NORMAL, but WAL mode does lose durability. A transaction committed in WAL mode with synchronous=NORMAL might roll back following a power loss or system crash. Transactions are durable across application crashes regardless of the synchronous setting or journal mode.
+
+In practice, if the server loses power, the last few seconds of posts might be lost. The database won't be corrupted. If you can't accept that, leave this parameter out.
+
+Only use `NORMAL` together with WAL. In the default `DELETE` journal mode, SQLite documents a small chance of corruption with `NORMAL` on older filesystems.
+
+### `_txlock=immediate`
+
+This makes every transaction start with `BEGIN IMMEDIATE` instead of `BEGIN`. The [transaction documentation](https://www.sqlite.org/lang_transaction.html#immediate) describes it:
+
+> IMMEDIATE causes the database connection to start a new write immediately, without waiting for a write statement.
+
+A transaction then waits for the write lock up front, where the busy timeout applies, instead of failing halfway through on an upgrade. The [`SQLITE_BUSY`](https://www.sqlite.org/rescode.html#busy) documentation puts it this way:
+
+> The BEGIN IMMEDIATE command might itself return SQLITE_BUSY, but if it succeeds, then SQLite guarantees that no subsequent operations on the same database through the next COMMIT will return SQLITE_BUSY.
+
+It also prevents [`SQLITE_BUSY_SNAPSHOT`](https://www.sqlite.org/rescode.html#busy_snapshot) (code `517`) in WAL mode. That error happens when a read transaction tries to become a write transaction after another connection has already committed. The busy timeout can't help with it either.
+
+The trade-off is that transactions run one at a time. SQLite allows only one writer anyway, and Storyden's transactions are short, so this costs very little. Single queries that aren't in a transaction, which covers most page loads, aren't affected.
+
+## Optional settings
+
+These depend on your hardware and workload. None of them are needed to fix `SQLITE_BUSY`.
+
+| Pragma                                | Effect                                                                                                                                                                                                                                                                        |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_pragma=cache_size(-32000)`          | [Page cache](https://www.sqlite.org/pragma.html#pragma_cache_size) size. Negative values are in KiB, so `-32000` is about 32 MB. Positive values are pages. The default is `-2000` (about 2 MB). The limit applies **per connection**, and Storyden may open several. |
+| `_pragma=journal_size_limit(67108864)` | Truncates the `-wal` file back to this many bytes (64 MiB here) after a checkpoint. Without it, the file stays as large as it ever got, for example after a big import. See [`journal_size_limit`](https://www.sqlite.org/pragma.html#pragma_journal_size_limit).            |
+| `_pragma=temp_store(MEMORY)`          | Keeps [temporary tables and indices](https://www.sqlite.org/pragma.html#pragma_temp_store) in memory instead of temporary files.                                                                                                                                              |
+
+## Switching to WAL mode
+
+The first time Storyden starts with `journal_mode(WAL)`, the database is converted in place. Make a backup first, and check the following.
+
+**Two extra files appear.** Next to `data.db` you'll see `data.db-wal` and `data.db-shm`. They belong to the database and must stay in the same directory. The [WAL documentation](https://www.sqlite.org/wal.html#walfile) warns:
+
+> If a database file is separated from its WAL file, then transactions that were previously committed to the database might be lost, or the database file might become corrupted.
+
+**Copying the file is no longer a backup.** Recent commits may exist only in `data.db-wal`, so copying `data.db` alone loses them. Copying any SQLite file mid-transaction can also [produce a corrupt copy](https://www.sqlite.org/howtocorrupt.html#_backup_or_restore_while_a_transaction_is_active). Use a method that goes through SQLite:
+
+- [Litestream](https://litestream.io), which already requires WAL mode
+- `sqlite3 data.db ".backup '/backups/data.db'"`, which uses the [online backup API](https://www.sqlite.org/backup.html)
+- `sqlite3 data.db "VACUUM INTO '/backups/data.db'"`, which writes a compacted copy ([`VACUUM INTO`](https://www.sqlite.org/lang_vacuum.html#vacuuminto))
+
+**The data directory must be on local storage.** WAL uses shared memory through the `-shm` file, and the [WAL documentation](https://www.sqlite.org/wal.html) is clear:
+
+> All processes using a database must be on the same host computer; WAL does not work over a network filesystem.
+
+Don't put the database on NFS, SMB/CIFS, or other network-backed mounts. SQLite's locking is unreliable there in every journal mode, which also causes `SQLITE_BUSY` errors, but WAL makes it worse. See [SQLite Over a Network](https://www.sqlite.org/useovernet.html). Local disks and block-storage volumes such as AWS EBS or Fly volumes are fine.
+
+**To switch back**, stop Storyden and run `sqlite3 data.db "PRAGMA journal_mode=DELETE;"`, then remove `journal_mode(WAL)` and `synchronous(NORMAL)` from your `DATABASE_URL`.
+
+### Checking the result
+
+You can check the journal mode with the `sqlite3` command line tool, because it's stored in the database file:
+
+```bash
+sqlite3 data/data.db "PRAGMA journal_mode;"
+# wal
+```
+
+The other settings (`busy_timeout`, `synchronous`, `foreign_keys`, `cache_size`) apply per connection, so the CLI shows its own values, not Storyden's. Check those by reading your `DATABASE_URL` carefully. A misspelled parameter name is ignored without an error.
+
+## Other causes of SQLITE_BUSY
+
+If you still see lock errors after applying the settings above, something outside Storyden is probably holding the database:
+
+- **More than one Storyden instance on the same file.** Plain SQLite supports only one instance. Watch out for deployments that start the new container before stopping the old one, or two Compose projects that mount the same volume.
+- **External tools.** A database GUI, an open `sqlite3` shell with an unfinished transaction, or a backup script that holds a read transaction for a long time can all block Storyden. In WAL mode, a long read also stops the [checkpoint](https://www.sqlite.org/wal.html#bigwal) from completing, so the `-wal` file keeps growing.
+- **Network or synced filesystems.** See [above](#switching-to-wal-mode). This includes folders synced by tools such as Dropbox or Syncthing.
+- **Genuinely heavy write load.** WAL and `_txlock=immediate` let a single SQLite file handle a lot, but if writes keep queueing beyond the busy timeout, consider [PostgreSQL](./postgresql).
