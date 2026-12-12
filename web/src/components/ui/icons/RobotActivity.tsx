@@ -26,8 +26,8 @@
 // NOTE: This file is adapted from the "Grip" icon in the "lucide-animated" site
 // by dmytro: https://github.com/pqoqubbw https://pqoqubbw.dev/ nice work!
 //
-import type { Variants } from "framer-motion";
-import { motion } from "framer-motion";
+import type { Variants } from "motion/react";
+import { motion } from "motion/react";
 import {
   forwardRef,
   useCallback,
