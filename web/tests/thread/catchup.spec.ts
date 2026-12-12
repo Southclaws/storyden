@@ -169,17 +169,22 @@ for (const viewport of [
       content.getByText("You're all caught up.", { exact: true }),
     ).toBeVisible();
 
-    // Change read status elsewhere, then return using the site's navigation.
-    await page.getByRole("link", { name: "Home", exact: true }).click();
-    await page
-      .getByRole("button", {
-        name: `More options for ${byVisit.title}`,
-        exact: true,
-      })
-      .click();
+    // Revisit the known thread without depending on the cached home feed.
+    await page.goForward();
+    await expect(page).toHaveURL(new RegExp(`/t/${byVisit.slug}`));
+    const threadOptions = page.getByRole("button", {
+      name: `More options for ${byVisit.title}`,
+      exact: true,
+    });
+    await threadOptions.click();
     await page
       .getByRole("menuitem", { name: "Mark as unread", exact: true })
       .click();
+    await threadOptions.click();
+    await expect(
+      page.getByRole("menuitem", { name: "Mark as read", exact: true }),
+    ).toBeEnabled();
+    await page.keyboard.press("Escape");
 
     if (viewport.width < 768) {
       await page
