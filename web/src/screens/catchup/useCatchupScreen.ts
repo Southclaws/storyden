@@ -55,8 +55,7 @@ export function useCatchupScreen(props: Props) {
     {
       swr: {
         fallbackData: isInitialQuery ? props.initialThreadList : undefined,
-        revalidateOnMount: !isInitialQuery,
-        revalidateIfStale: true,
+        // Keep rows stable during a visit, but fetch again on navigation.
         revalidateOnFocus: false,
         revalidateOnReconnect: false,
         dedupingInterval: 0,

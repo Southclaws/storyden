@@ -97,7 +97,7 @@ for (const viewport of [
   { width: 1280, height: 900 },
   { width: 390, height: 844 },
 ]) {
-  test(`keeps read threads until refresh and records visits at ${viewport.width}px`, async ({
+  test(`keeps rows stable during a visit and refreshes on return at ${viewport.width}px`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
@@ -165,10 +165,35 @@ for (const viewport of [
       })
       .toBeTruthy();
     await page.goBack();
-    await content.getByRole("button", { name: "Refresh", exact: true }).click();
     await expect(
       content.getByText("You're all caught up.", { exact: true }),
     ).toBeVisible();
+
+    // Change read status elsewhere, then return using the site's navigation.
+    await page.getByRole("link", { name: "Home", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: `More options for ${byVisit.title}`,
+        exact: true,
+      })
+      .click();
+    await page
+      .getByRole("menuitem", { name: "Mark as unread", exact: true })
+      .click();
+
+    if (viewport.width < 768) {
+      await page
+        .getByRole("button", { name: "Open navigation menu", exact: true })
+        .click();
+    }
+
+    await page.locator('[data-navigation-anchor="catchup"]:visible').click();
+    await expect(
+      content.getByRole("link", { name: byVisit.title, exact: true }),
+    ).toBeVisible();
+    await expect(
+      content.getByRole("link", { name: fromList.title, exact: true }),
+    ).toHaveCount(0);
   });
 }
 
