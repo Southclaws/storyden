@@ -150,6 +150,53 @@ func TestRestrictedRegistrationModes(t *testing.T) {
 				})
 				tests.Status(t, err, invitedSignup, http.StatusForbidden)
 			})
+
+			t.Run("suspended_inviter_cannot_admit_signups", func(t *testing.T) {
+				inviterCtx, inviter := e2e.WithAccount(root, aw, seed.Account_002_Frigg)
+				invite := tests.AssertRequest(
+					cl.InvitationCreateWithResponse(root, openapi.InvitationInitialProps{}, sh.WithSession(inviterCtx)),
+				)(t, http.StatusOK)
+
+				tests.AssertRequest(
+					cl.AdminAccountBanCreateWithResponse(root, inviter.Handle, adminSession),
+				)(t, http.StatusOK)
+
+				for _, mode := range []openapi.RegistrationMode{openapi.RegistrationModePublic, openapi.RegistrationModeInvitation} {
+					t.Run(string(mode), func(t *testing.T) {
+						tests.AssertRequest(
+							cl.AdminSettingsUpdateWithResponse(root, openapi.AdminSettingsUpdateJSONRequestBody{
+								RegistrationMode: &mode,
+							}, adminSession),
+						)(t, http.StatusOK)
+
+						handle := "banned-" + xid.New().String()
+						signup := tests.AssertRequest(
+							cl.AuthPasswordSignupWithResponse(root, &openapi.AuthPasswordSignupParams{
+								InvitationId: &invite.JSON200.Id,
+							}, openapi.AuthPair{
+								Identifier: handle,
+								Token:      "password",
+							}),
+						)(t, http.StatusForbidden)
+						assert.Empty(t, signup.HTTPResponse.Header.Values("Set-Cookie"))
+						tests.AssertRequest(cl.ProfileGetWithResponse(root, handle))(t, http.StatusNotFound)
+					})
+				}
+
+				tests.AssertRequest(
+					cl.AdminAccountBanRemoveWithResponse(root, inviter.Handle, adminSession),
+				)(t, http.StatusOK)
+
+				signup := tests.AssertRequest(
+					cl.AuthPasswordSignupWithResponse(root, &openapi.AuthPasswordSignupParams{
+						InvitationId: &invite.JSON200.Id,
+					}, openapi.AuthPair{
+						Identifier: "restored-" + xid.New().String(),
+						Token:      "password",
+					}),
+				)(t, http.StatusOK)
+				assert.NotEmpty(t, signup.HTTPResponse.Header.Get("Set-Cookie"))
+			})
 		}))
 	}))
 }
