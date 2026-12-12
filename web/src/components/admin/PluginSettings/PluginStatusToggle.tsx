@@ -1,5 +1,5 @@
-import { AnimatePresence, motion } from "framer-motion";
 import { PauseCircleIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { useSWRConfig } from "swr";
 

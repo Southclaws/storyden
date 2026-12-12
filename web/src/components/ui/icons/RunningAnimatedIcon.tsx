@@ -1,5 +1,5 @@
-import { motion } from "framer-motion";
 import { CircleDashed } from "lucide-react";
+import { motion } from "motion/react";
 import { ComponentProps } from "react";
 
 import { styled } from "@/styled-system/jsx";

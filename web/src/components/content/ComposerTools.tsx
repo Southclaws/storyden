@@ -1,5 +1,5 @@
 import { autoUpdate } from "@floating-ui/react";
-import { motion } from "framer-motion";
+import { motion } from "motion/react";
 import {
   PropsWithChildren,
   useEffect,

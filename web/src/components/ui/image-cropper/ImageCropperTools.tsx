@@ -1,6 +1,6 @@
 import { Portal } from "@ark-ui/react";
 import type { FileUploadFileAcceptDetails } from "@ark-ui/react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion } from "motion/react";
 import { type ReactNode, useId, useState } from "react";
 import { toast } from "sonner";
 
