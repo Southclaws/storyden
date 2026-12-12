@@ -194,7 +194,7 @@ func (r *Repository) List(ctx context.Context) (role.Roles, error) {
 	}
 	ctx = span.Annotate(kv.Bool("cache_hit", false))
 
-	loaded, err := r.listFromDB(ctx)
+	loaded, err := listFromDB(ctx, r.db)
 	if err != nil {
 		return nil, fault.Wrap(err, fctx.With(ctx))
 	}
@@ -306,7 +306,7 @@ func (r *Repository) getOrDefaultRole(ctx context.Context, id role.RoleID) (*rol
 			return cached, nil
 		}
 
-		loaded, err := r.listFromDB(ctx)
+		loaded, err := listFromDB(ctx, r.db)
 		if err != nil {
 			return nil, fault.Wrap(err, fctx.With(ctx))
 		}
@@ -350,7 +350,7 @@ func (r *Repository) Delete(ctx context.Context, id role.RoleID) error {
 	}
 
 	if err := tx.Commit(ctx, func() error {
-		return r.removeRoleCacheStrict(ctx, id)
+		return r.removeRoleCacheStrict(ctx, tx.Client(), id)
 	}); err != nil {
 		_ = tx.Rollback()
 		r.refreshRoleListCache(ctx)

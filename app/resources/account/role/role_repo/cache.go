@@ -13,6 +13,7 @@ import (
 
 	"github.com/Southclaws/storyden/app/resources/account/role"
 	"github.com/Southclaws/storyden/app/resources/rbac"
+	"github.com/Southclaws/storyden/internal/ent"
 )
 
 const (
@@ -117,7 +118,7 @@ func (r *Repository) refreshRoleListCache(ctx context.Context) {
 }
 
 func (r *Repository) refreshRoleListCacheStrict(ctx context.Context) error {
-	roles, err := r.listFromDB(ctx)
+	roles, err := listFromDB(ctx, r.db)
 	if err != nil {
 		return fault.Wrap(err)
 	}
@@ -156,7 +157,7 @@ func (r *Repository) setRoleCache(ctx context.Context, in *role.Role) {
 func (r *Repository) setRoleCacheStrict(ctx context.Context, in *role.Role) error {
 	roles, ok := r.getRoleListCache(ctx)
 	if !ok {
-		loaded, err := r.listFromDB(ctx)
+		loaded, err := listFromDB(ctx, r.db)
 		if err != nil {
 			return fault.Wrap(err)
 		}
@@ -187,10 +188,10 @@ func (r *Repository) setRoleCacheStrict(ctx context.Context, in *role.Role) erro
 	return nil
 }
 
-func (r *Repository) removeRoleCacheStrict(ctx context.Context, id role.RoleID) error {
+func (r *Repository) removeRoleCacheStrict(ctx context.Context, db *ent.Client, id role.RoleID) error {
 	roles, ok := r.getRoleListCache(ctx)
 	if !ok {
-		loaded, err := r.listFromDB(ctx)
+		loaded, err := listFromDB(ctx, db)
 		if err != nil {
 			return fault.Wrap(err)
 		}
@@ -213,8 +214,8 @@ func (r *Repository) removeRoleCacheStrict(ctx context.Context, id role.RoleID) 
 	return nil
 }
 
-func (r *Repository) listFromDB(ctx context.Context) (role.Roles, error) {
-	rows, err := r.db.Role.Query().All(ctx)
+func listFromDB(ctx context.Context, db *ent.Client) (role.Roles, error) {
+	rows, err := db.Role.Query().All(ctx)
 	if err != nil {
 		return nil, fault.Wrap(err)
 	}

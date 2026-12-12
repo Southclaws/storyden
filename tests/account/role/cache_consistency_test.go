@@ -2,6 +2,7 @@ package role_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"strings"
 	"testing"
@@ -177,6 +178,7 @@ func TestRoleDeleteRollsBackOnCacheInvalidationFailure(t *testing.T) {
 			root context.Context,
 			roleRepo *role_repo.Repository,
 			db *ent.Client,
+			pool *sql.DB,
 		) {
 			lc.Append(fx.StartHook(func() {
 				r := require.New(t)
@@ -185,8 +187,13 @@ func TestRoleDeleteRollsBackOnCacheInvalidationFailure(t *testing.T) {
 				customRole, err := roleRepo.Create(root, "rollback-delete-"+xid.New().String(), "red", rbac.PermissionList{})
 				r.NoError(err)
 
-				err = roleRepo.Delete(root, customRole.ID)
-				r.Error(err)
+				pool.SetMaxOpenConns(1)
+
+				deleteCtx, cancel := context.WithTimeout(root, 5*time.Second)
+				defer cancel()
+
+				err = roleRepo.Delete(deleteCtx, customRole.ID)
+				r.ErrorContains(err, "forced cache set failure")
 
 				exists, err := db.Role.Query().Where(ent_role.ID(xid.ID(customRole.ID))).Exist(root)
 				r.NoError(err)
