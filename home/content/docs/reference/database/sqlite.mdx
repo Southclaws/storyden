@@ -25,8 +25,8 @@ SQLite's performance is often misunderstood. For read-heavy workloads like forum
 Upsides:
 
 - Zero infrastructure overhead - no separate database server to manage
-- Extremely fast reads with WAL mode enabled
-- Simple backup and restore - just copy the file
+- Extremely fast reads with [WAL mode](./sqlite-tuning#journal_modewal) enabled
+- Simple backup and restore with Litestream or the `sqlite3` CLI
 - Low memory footprint
 - Runs great on modest hardware
 
@@ -36,6 +36,8 @@ Considerations:
 - Not suitable for multiple application instances without something like [Litestream](https://litestream.io)
 - Requires persistent disk storage
 - Database file must be on the same filesystem as the application
+
+If you see `database is locked (SQLITE_BUSY)` errors, or want to tune performance, see [SQLite tuning](./sqlite-tuning).
 
 ## Single-Server Deployment with SQLite
 
