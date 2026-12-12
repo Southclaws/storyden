@@ -169,7 +169,7 @@ func (s *Registrar) validateInvite(ctx context.Context, id xid.ID) error {
 		return fault.Wrap(err, fctx.With(ctx))
 	}
 
-	if inv.DeletedAt.Ok() {
+	if inv.DeletedAt.Ok() || inv.Creator.IsSuspended() {
 		return fault.Wrap(errInviteRequired,
 			fctx.With(ctx),
 			fmsg.WithDesc("invalid invitation", "The invitation could not be found or is no longer valid."))
@@ -250,9 +250,21 @@ func (s *Registrar) GetOrCreateViaEmail(
 	// to their Storyden account, rather than registering or logging in.
 	session := session.GetOptAccount(ctx)
 
+	if sessionAccount, ok := session.Get(); ok {
+		if err := sessionAccount.RejectSuspended(); err != nil {
+			return nil, fault.Wrap(err, fctx.With(ctx))
+		}
+	}
+
 	authmethod, authMethodExists, err := s.authRepo.LookupByIdentifier(ctx, service, identifier)
 	if err != nil {
 		return nil, fault.Wrap(err, fmsg.With("failed to lookup existing account"), fctx.With(ctx))
+	}
+
+	if authMethodExists {
+		if err := authmethod.Account.RejectSuspended(); err != nil {
+			return nil, fault.Wrap(err, fctx.With(ctx))
+		}
 	}
 
 	// For logged-in accounts, ensure the auth method being used is not already
@@ -270,6 +282,12 @@ func (s *Registrar) GetOrCreateViaEmail(
 		return nil, fault.Wrap(err,
 			fctx.With(ctx),
 			fmsg.WithDesc("failed to lookup email address", "Unable to check if this email is already registered. Please try again."))
+	}
+
+	if emailExists {
+		if err := emailOwner.RejectSuspended(); err != nil {
+			return nil, fault.Wrap(err, fctx.With(ctx))
+		}
 	}
 
 	isVerified := func() bool {
@@ -408,9 +426,21 @@ func (s *Registrar) GetOrCreateViaHandle(
 	// to their Storyden account, rather than registering or logging in.
 	session := session.GetOptAccount(ctx)
 
+	if sessionAccount, ok := session.Get(); ok {
+		if err := sessionAccount.RejectSuspended(); err != nil {
+			return nil, fault.Wrap(err, fctx.With(ctx))
+		}
+	}
+
 	authmethod, authMethodExists, err := s.authRepo.LookupByIdentifier(ctx, service, identifier)
 	if err != nil {
 		return nil, fault.Wrap(err, fmsg.With("failed to lookup existing account"), fctx.With(ctx))
+	}
+
+	if authMethodExists {
+		if err := authmethod.Account.RejectSuspended(); err != nil {
+			return nil, fault.Wrap(err, fctx.With(ctx))
+		}
 	}
 
 	if sessionAccount, ok := session.Get(); ok && authMethodExists {
