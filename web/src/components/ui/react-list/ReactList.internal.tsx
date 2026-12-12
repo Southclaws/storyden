@@ -177,6 +177,9 @@ function ReactionPickerTrigger({ onSelect }: ReactionPickerTriggerProps) {
         <Popover.Positioner minW="0">
           <Popover.Content
             aria-label="Choose a reaction"
+            // Reserve space before the lazy picker loads so it can flip on first open.
+            // Short viewports must still leave enough room on either side of the trigger.
+            minH="[min(320px, calc(50dvh - 48px))]"
             padding="0"
             bgColor="transparent"
             border="none"

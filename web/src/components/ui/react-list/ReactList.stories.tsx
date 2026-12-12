@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
+import { Flex } from "@/styled-system/jsx";
+
 import { ReactList } from ".";
 
 const meta = {
@@ -68,4 +70,21 @@ export const Empty: Story = {
   args: {
     reactions: [],
   },
+};
+
+export const ViewportEdges: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "Open either picker immediately after loading. The top picker opens below its trigger; the bottom picker flips above it before the lazy emoji content loads. When space is limited, the picker keeps a usable emoji list and fits short viewports.",
+      },
+    },
+  },
+  render: (args) => (
+    <Flex direction="column" justify="space-between" h="[calc(100dvh - 32px)]">
+      <ReactList {...args} />
+      <ReactList {...args} />
+    </Flex>
+  ),
 };
