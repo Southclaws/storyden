@@ -1,5 +1,6 @@
 import { DndContext } from "@dnd-kit/core";
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -233,8 +234,12 @@ describe("Directory card draft editing", () => {
       expect(editor).toHaveValue("Monospace display");
       expect(container.querySelector("img")).not.toBeNull();
 
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+
       expect(
-        await screen.findByText("Full page content from the directory entry."),
+        screen.getByText("Full page content from the directory entry."),
       ).toBeInTheDocument();
     },
   );
