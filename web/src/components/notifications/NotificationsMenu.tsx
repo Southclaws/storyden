@@ -1,5 +1,6 @@
 import { Portal } from "@ark-ui/react";
 import Link from "next/link";
+import { useState } from "react";
 
 import { MemberAvatar } from "@/components/member/MemberBadge/MemberAvatar";
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ import { NotificationItem } from "./item";
 import { Props, useNotifications } from "./useNotifications";
 
 export function NotificationsMenu(props: Props) {
+  const [open, setOpen] = useState(false);
   const { ready, error, data, handlers } = useNotifications(props);
   const requestPushPermission = useWebPushPermission();
   if (!ready) {
@@ -37,7 +39,11 @@ export function NotificationsMenu(props: Props) {
   const isEmpty = notifications.length === 0;
 
   return (
-    <Menu.Root closeOnSelect={false}>
+    <Menu.Root
+      open={open}
+      onOpenChange={(details) => setOpen(details.open)}
+      closeOnSelect={false}
+    >
       <Menu.Trigger cursor="pointer" position="relative" asChild>
         <NotificationsTrigger
           hideLabel
@@ -57,7 +63,11 @@ export function NotificationsMenu(props: Props) {
                   <WStack>
                     <Text variant="supporting">Notifications ({unreads})</Text>
 
-                    <LinkButton href="/notifications" variant="outline">
+                    <LinkButton
+                      href="/notifications"
+                      variant="outline"
+                      onClick={() => setOpen(false)}
+                    >
                       see all
                     </LinkButton>
                   </WStack>
@@ -86,7 +96,10 @@ export function NotificationsMenu(props: Props) {
                           justify: "space-between",
                         })}
                         href={notification.url}
-                        onClick={() => handlers.handleOpen(notification.id)}
+                        onClick={() => {
+                          setOpen(false);
+                          void handlers.handleOpen(notification.id);
+                        }}
                       >
                         <NotificationAvatar notification={notification} />
                         <LStack gap="0" minW="0">
