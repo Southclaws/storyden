@@ -396,6 +396,7 @@ func (w *SchemaWriter) doSchemaUpdates(ctx context.Context, currentSchema *ent.P
 
 			err = tx.PropertySchemaField.
 				UpdateOneID(id).
+				Where(propertyschemafield.SchemaID(currentSchema.ID)).
 				SetName(s.Name).
 				SetSort(s.Sort).
 				SetType(s.Type.String()).
