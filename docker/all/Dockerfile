@@ -25,7 +25,7 @@ RUN --mount=type=cache,target=/go/pkg/mod/ \
     -ldflags "${STORYDEN_VERSION:+-X=github.com/Southclaws/storyden/internal/config.Version=$STORYDEN_VERSION}" \
     -o /server/storyden-api ./cmd/backend
 
-FROM docker.io/node:26.13.0-alpine3.24 AS node
+FROM docker.io/node:26.15.1-alpine3.24 AS node
 
 FROM node AS base
 
