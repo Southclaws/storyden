@@ -2,6 +2,7 @@ package password_reset
 
 import (
 	"net/url"
+	"path"
 	"strings"
 
 	"github.com/Southclaws/fault"
@@ -9,7 +10,12 @@ import (
 	"github.com/Southclaws/fault/ftag"
 )
 
-var ErrResetURLOriginMismatch = fault.New("password reset URL origin does not match the configured web address", ftag.With(ftag.InvalidArgument))
+var (
+	ErrResetURLOriginMismatch = fault.New("password reset URL origin does not match the configured web address", ftag.With(ftag.InvalidArgument))
+	ErrResetURLInvalid        = fault.New("password reset URL must be a plain frontend page path", ftag.With(ftag.InvalidArgument))
+)
+
+var backendPathPrefixes = []string{"/api", "/.well-known", "/mcp"}
 
 type LinkTemplate struct {
 	u  url.URL
@@ -38,8 +44,22 @@ func NewLinkTemplate(urlString string, tokenQueryParam string, allowed url.URL) 
 			fmsg.WithDesc("origin mismatch", "The password reset link must point to this site."))
 	}
 
+	if u.User != nil || u.Opaque != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || isBackendPath(u.Path) {
+		return nil, fault.Wrap(ErrResetURLInvalid,
+			fmsg.WithDesc("invalid reset url", "The password reset link must point to a page on this site."))
+	}
+
 	return &LinkTemplate{
 		u:  *u,
 		qp: tokenQueryParam,
 	}, nil
+}
+func isBackendPath(p string) bool {
+	cleaned := strings.ToLower(path.Clean("/" + strings.ReplaceAll(p, `\`, "/")))
+	for _, prefix := range backendPathPrefixes {
+		if cleaned == prefix || strings.HasPrefix(cleaned, prefix+"/") {
+			return true
+		}
+	}
+	return false
 }

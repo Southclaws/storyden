@@ -60,3 +60,42 @@ func TestNewLinkTemplateOriginValidation(t *testing.T) {
 		require.ErrorIs(t, err, ErrResetURLOriginMismatch)
 	})
 }
+
+func TestNewLinkTemplateRejectsNonPagePaths(t *testing.T) {
+	t.Parallel()
+
+	allowed := url.URL{Scheme: "https", Host: "community.example.com"}
+
+	rejected := []string{
+		"https://community.example.com/api/oauth/authorize?response_type=code&client_id=c&redirect_uri=https://evil.example.com/cb",
+		"https://community.example.com/api/oauth/authorize",
+		"https://community.example.com/API/oauth/authorize",
+		"https://community.example.com/%61pi/oauth/authorize",
+		"https://community.example.com/password-reset/../api/oauth/authorize",
+		`https://community.example.com/password-reset\..\api/oauth/authorize`,
+		"https://community.example.com/api",
+		"https://community.example.com/.well-known/openid-configuration",
+		"https://community.example.com/mcp",
+		"https://community.example.com/password-reset/verify?next=https://evil.example.com",
+		"https://community.example.com/password-reset/verify?",
+		"https://community.example.com/password-reset/verify#fragment",
+	}
+
+	for _, raw := range rejected {
+		t.Run(raw, func(t *testing.T) {
+			_, err := NewLinkTemplate(raw, "token", allowed)
+			require.ErrorIs(t, err, ErrResetURLInvalid)
+		})
+	}
+
+	t.Run("accepts frontend page path", func(t *testing.T) {
+		lt, err := NewLinkTemplate("https://community.example.com/password-reset/verify", "token", allowed)
+		require.NoError(t, err)
+		assert.Equal(t, "https://community.example.com/password-reset/verify?token=abc", lt.GetURL("abc"))
+	})
+
+	t.Run("accepts path that merely starts with a backend prefix", func(t *testing.T) {
+		_, err := NewLinkTemplate("https://community.example.com/apiary", "token", allowed)
+		require.NoError(t, err)
+	})
+}
