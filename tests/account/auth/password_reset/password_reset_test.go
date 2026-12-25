@@ -52,6 +52,30 @@ func TestPasswordReset(t *testing.T) {
 				r.Equal(http.StatusNotFound, request.StatusCode())
 			})
 
+			t.Run("rejects_backend_redirector_url", func(t *testing.T) {
+				r := require.New(t)
+
+				email := xid.New().String() + "@storyden.org"
+				signup, err := cl.AuthEmailPasswordSignupWithResponse(root, nil, openapi.AuthEmailPasswordSignupJSONRequestBody{Email: email, Password: "password-reset-redirector-test"})
+				tests.Ok(t, err, signup)
+
+				emailCount := inbox.Count()
+
+				request, err := cl.AuthPasswordResetRequestEmailWithResponse(root, openapi.AuthEmailPasswordReset{
+					Email: email,
+					TokenUrl: struct {
+						Query string `json:"query"`
+						Url   string `json:"url"`
+					}{
+						Url:   "http://localhost/api/oauth/authorize?response_type=code&client_id=c&redirect_uri=https://evil.example.com/cb",
+						Query: "state",
+					},
+				})
+				r.NoError(err)
+				r.Equal(http.StatusBadRequest, request.StatusCode())
+				r.Equal(emailCount, inbox.Count())
+			})
+
 			t.Run("reset_password", func(t *testing.T) {
 				r := require.New(t)
 				a := assert.New(t)
