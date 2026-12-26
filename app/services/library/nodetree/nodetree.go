@@ -20,6 +20,7 @@ import (
 
 var (
 	ErrIdenticalParentChild = fault.New("cannot relate a node to itself", ftag.With(ftag.InvalidArgument))
+	ErrCyclicRelationship   = fault.New("cannot move a node into its own descendant", ftag.With(ftag.InvalidArgument))
 	ErrVisibilityRules      = fault.New("requested relationship violates visibility rules", ftag.With(ftag.InvalidArgument))
 )
 
@@ -93,6 +94,8 @@ func (s *service) Move(ctx context.Context, child library.QueryKey, parent libra
 		if err := AuthoriseOwner(ctx, pnode); err != nil {
 			return nil, fault.Wrap(err, fctx.With(ctx))
 		}
+	} else if err := EnsureAcyclic(ctx, s.nodeQuerier, library.NodeID(cnode.GetID()), library.NodeID(pnode.GetID())); err != nil {
+		return nil, fault.Wrap(err, fctx.With(ctx))
 	}
 
 	if err := s.cache.InvalidateBeforeWrite(ctx); err != nil {

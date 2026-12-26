@@ -1,6 +1,7 @@
 package datagraph
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -22,6 +23,11 @@ const (
 	// scoring thresholds
 	ambiguityMargin = 0.005 // Scores within this margin are treated as ties unless ID/index context separates them.
 	minLengthRatio  = 0.33  // Reject fuzzy matches when one text is less than this fraction of the other.
+
+	// work limits
+	maxPairwiseCandidates = 250_000     // Above this many old/new pairs, only compare blocks linked by ID, index or unique HTML.
+	maxPairwiseTextWork   = 200_000_000 // Same fallback when the fuzzy text comparisons alone would be too expensive.
+	trigramWorkPerRune    = 64          // Approximate cost of one trigram map operation relative to one Levenshtein cell.
 
 	// similarity thresholds
 	defaultSimilarityMinimum = 0.80 // Minimum fuzzy text similarity for ordinary block types.
@@ -136,7 +142,12 @@ func assignBlockIDs(oldNodes, newNodes []contentBlockNode) []string {
 		reusableOld[i] = isValidBlockID(ob.id) && oldIDCount[ob.id] == 1
 	}
 
-	candidates := buildBlockCandidates(oldNodes, newNodes, reusableOld, newIDCount)
+	var candidates []blockCandidate
+	if exceedsPairwiseBudget(oldNodes, newNodes) {
+		candidates = buildLinearBlockCandidates(oldNodes, newNodes, reusableOld, newIDCount)
+	} else {
+		candidates = buildBlockCandidates(oldNodes, newNodes, reusableOld, newIDCount)
+	}
 	candidates = rejectAmbiguousCandidates(candidates)
 	sort.SliceStable(candidates, func(i, j int) bool {
 		if candidates[i].score == candidates[j].score {
@@ -197,21 +208,95 @@ func buildBlockCandidates(oldNodes, newNodes []contentBlockNode, reusableOld map
 			continue
 		}
 		for ni, next := range newNodes {
-			uniqueIncomingID := newIDCount[next.id] == 1
-			score, ok := blockMatchScore(old, next, uniqueIncomingID)
-			if !ok {
-				continue
+			if c, ok := newBlockCandidate(oi, ni, old, next, newIDCount); ok {
+				candidates = append(candidates, c)
 			}
-			candidates = append(candidates, blockCandidate{
-				oldIdx:          oi,
-				newIdx:          ni,
-				score:           score,
-				incomingIDMatch: uniqueIncomingID && next.id == old.id,
-				sameIndex:       old.index == next.index,
-			})
 		}
 	}
 	return candidates
+}
+
+func newBlockCandidate(oi, ni int, old, next contentBlockNode, newIDCount map[string]int) (blockCandidate, bool) {
+	uniqueIncomingID := newIDCount[next.id] == 1
+	score, ok := blockMatchScore(old, next, uniqueIncomingID)
+	if !ok {
+		return blockCandidate{}, false
+	}
+	return blockCandidate{
+		oldIdx:          oi,
+		newIdx:          ni,
+		score:           score,
+		incomingIDMatch: uniqueIncomingID && next.id == old.id,
+		sameIndex:       old.index == next.index,
+	}, true
+}
+
+func buildLinearBlockCandidates(oldNodes, newNodes []contentBlockNode, reusableOld map[int]bool, newIDCount map[string]int) []blockCandidate {
+	const duplicated = -1
+
+	oldByID := make(map[string]int, len(oldNodes))
+	oldByHTML := make(map[string]int, len(oldNodes))
+	for oi, old := range oldNodes {
+		if _, seen := oldByHTML[old.normHTML]; seen {
+			oldByHTML[old.normHTML] = duplicated
+		} else {
+			oldByHTML[old.normHTML] = oi
+		}
+		if reusableOld[oi] {
+			oldByID[old.id] = oi
+		}
+	}
+
+	candidates := make([]blockCandidate, 0, len(newNodes))
+	for ni, next := range newNodes {
+		linked := make([]int, 0, 3)
+		link := func(oi int) {
+			if oi < 0 || oi >= len(oldNodes) || !reusableOld[oi] || slices.Contains(linked, oi) {
+				return
+			}
+			linked = append(linked, oi)
+			if c, ok := newBlockCandidate(oi, ni, oldNodes[oi], next, newIDCount); ok {
+				candidates = append(candidates, c)
+			}
+		}
+
+		if oi, ok := oldByID[next.id]; ok && newIDCount[next.id] == 1 {
+			link(oi)
+		}
+		link(ni)
+		if oi, ok := oldByHTML[next.normHTML]; ok {
+			link(oi)
+		}
+	}
+	return candidates
+}
+
+func exceedsPairwiseBudget(oldNodes, newNodes []contentBlockNode) bool {
+	if len(oldNodes)*len(newNodes) > maxPairwiseCandidates {
+		return true
+	}
+
+	work := 0
+	for _, old := range oldNodes {
+		for _, next := range newNodes {
+			if old.typ != next.typ {
+				continue
+			}
+			lo, hi := min(len(old.normText), len(next.normText)), max(len(old.normText), len(next.normText))
+			if lo < shortBlockRunes {
+				continue
+			}
+			if hi >= longBlockRunes {
+				work += (lo + hi) * trigramWorkPerRune
+			} else {
+				work += lo * hi
+			}
+			if work > maxPairwiseTextWork {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func rejectAmbiguousCandidates(candidates []blockCandidate) []blockCandidate {
@@ -219,23 +304,32 @@ func rejectAmbiguousCandidates(candidates []blockCandidate) []blockCandidate {
 		return candidates
 	}
 
-	ambiguous := make([]bool, len(candidates))
+	byOld := make(map[int][]int)
+	byNew := make(map[int][]int)
 	for i, c := range candidates {
-		for j, other := range candidates {
+		byOld[c.oldIdx] = append(byOld[c.oldIdx], i)
+		byNew[c.newIdx] = append(byNew[c.newIdx], i)
+	}
+
+	ambiguous := make([]bool, len(candidates))
+	competes := func(i int, rivals []int) bool {
+		c := candidates[i]
+		for _, j := range rivals {
 			if i == j {
 				continue
 			}
-			if c.oldIdx != other.oldIdx && c.newIdx != other.newIdx {
-				continue
-			}
+			other := candidates[j]
 			if c.clearlyBeats(other) || other.clearlyBeats(c) {
 				continue
 			}
 			if scoreDistance(c.score, other.score) <= ambiguityMargin {
-				ambiguous[i] = true
-				break
+				return true
 			}
 		}
+		return false
+	}
+	for i, c := range candidates {
+		ambiguous[i] = competes(i, byOld[c.oldIdx]) || competes(i, byNew[c.newIdx])
 	}
 
 	filtered := candidates[:0]

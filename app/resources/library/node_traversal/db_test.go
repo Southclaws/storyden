@@ -42,9 +42,10 @@ func TestBuildSubtreeQueryRebindsPostgresPlaceholders(t *testing.T) {
 	})
 
 	r.Contains(query, "id = cast($1 as text)")
-	r.Contains(query, "a.handle = $2")
-	r.Contains(query, "depth <= $3")
-	r.Equal([]interface{}{nodeID.String(), handle, depth}, args)
+	r.Contains(query, "s.id <> cast($2 as text)")
+	r.Contains(query, "a.handle = $3")
+	r.Contains(query, "depth <= $4")
+	r.Equal([]interface{}{nodeID.String(), nodeID.String(), handle, depth}, args)
 }
 
 func TestSQLXRebindsStorydenDriverNames(t *testing.T) {
