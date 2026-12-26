@@ -42,6 +42,12 @@ func (s *Manager) prepareParent(ctx context.Context, p Partial, current opt.Opti
 		}
 
 		parentID = opt.New(library.NodeID(parent.GetID()))
+
+		if node, ok := current.Get(); ok {
+			if err := nodetree.EnsureAcyclic(ctx, s.nodeQuerier, library.NodeID(node.GetID()), library.NodeID(parent.GetID())); err != nil {
+				return opt.NewEmpty[library.NodeID](), fault.Wrap(err, fctx.With(ctx))
+			}
+		}
 	}
 
 	if parent, ok := parentToAuthorise.Get(); ok {

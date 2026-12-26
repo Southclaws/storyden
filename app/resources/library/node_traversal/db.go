@@ -105,6 +105,7 @@ union
     where
         (%s OR parent_node.hide_child_tree = false)
         AND s.deleted_at IS NULL
+        AND %s
 )
 select
     distinct n.id       node_id,
@@ -137,12 +138,15 @@ func buildSubtreeQuery(id opt.Optional[library.NodeID], f filters, rebind func(s
 
 func buildSubtreeSelection(id opt.Optional[library.NodeID], f filters) (string, []interface{}) {
 	var rootPredicate string
+	cyclePredicate := "true"
 	predicates := []string{}
 	args := []interface{}{}
 
 	if parentNodeID, ok := id.Get(); ok {
-		args = append(args, parentNodeID.String())
+		args = append(args, parentNodeID.String(), parentNodeID.String())
 		rootPredicate = "id = cast(? as text)"
+		// every node has one parent, so a cycle reachable from the root must pass through the root
+		cyclePredicate = "s.id <> cast(? as text)"
 	} else {
 		rootPredicate = "parent_node_id is null"
 	}
@@ -167,7 +171,7 @@ func buildSubtreeSelection(id opt.Optional[library.NodeID], f filters) (string, 
 		additional = "where " + strings.Join(predicates, " AND ")
 	}
 
-	return fmt.Sprintf(ddl, rootPredicate, includeHiddenChildren, additional), args
+	return fmt.Sprintf(ddl, rootPredicate, includeHiddenChildren, cyclePredicate, additional), args
 }
 
 func (d *database) Subtree(ctx context.Context, id opt.Optional[library.NodeID], flatten bool, fs ...Filter) ([]*library.Node, error) {
@@ -268,6 +272,10 @@ func buildTree(hydrated []*library.Node, id opt.Optional[library.NodeID]) []*lib
 		filteredParent, isFilteringParent := id.Get()
 
 		return dt.Reduce(hydrated, func(prev []*library.Node, curr *library.Node) []*library.Node {
+			if isFilteringParent && filteredParent == library.NodeID(curr.Mark.ID()) {
+				return prev
+			}
+
 			if p, ok := curr.Parent.Get(); ok && p.Mark.ID() == parent.Mark.ID() {
 				// Take a copy because our mutations cannot apply to `flat`.
 				copy := *curr

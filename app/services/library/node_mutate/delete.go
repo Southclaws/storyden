@@ -36,6 +36,10 @@ func (s *Manager) Delete(ctx context.Context, qk library.QueryKey, d DeleteOptio
 			return nil, fault.Wrap(err, fctx.With(ctx))
 		}
 
+		if err := nodetree.EnsureAcyclic(ctx, s.nodeQuerier, library.NodeID(n.GetID()), library.NodeID(parent.GetID())); err != nil {
+			return nil, fault.Wrap(err, fctx.With(ctx))
+		}
+
 		return s.nc.Move(ctx, qk, target)
 	})
 	if err != nil {
