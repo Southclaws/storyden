@@ -22,10 +22,11 @@ import (
 	"github.com/Southclaws/storyden/internal/integration"
 	"github.com/Southclaws/storyden/internal/integration/e2e"
 	storydenmcp "github.com/Southclaws/storyden/lib/mcp"
+	"github.com/Southclaws/storyden/tests"
 )
 
 func TestRobotListLimitIsBounded(t *testing.T) {
-	t.Parallel()
+	tests.ParallelIfNotSharedPostgres(t)
 
 	integration.Test(t, &config.Config{MCPEnabled: true}, e2e.Setup(), mcptransport.Build(), fx.Invoke(func(
 		lc fx.Lifecycle,
@@ -55,7 +56,7 @@ func TestRobotListLimitIsBounded(t *testing.T) {
 			require.NoError(t, err)
 			t.Cleanup(func() { _ = connection.Close() })
 
-			list := func(t *testing.T, limit int) int {
+			list := func(t *testing.T, limit int) (returned, total int) {
 				t.Helper()
 
 				result, err := connection.CallTool(root, &mcp.CallToolParams{
@@ -71,11 +72,16 @@ func TestRobotListLimitIsBounded(t *testing.T) {
 				var output storydenmcp.ToolRobotListOutput
 				require.NoError(t, json.Unmarshal(content, &output))
 
-				return len(output.Robots)
+				return len(output.Robots), output.Total
 			}
 
 			// With no Robots, a negative limit used to panic in the pagination.
-			require.Equal(t, 0, list(t, -1))
+			// A shared database can hold Robots from other tests.
+			returned, before := list(t, -1)
+			if !tests.IsSharedPostgresDatabase() {
+				require.Zero(t, returned)
+				require.Zero(t, before)
+			}
 
 			model, err := model_ref.ParseID("mock/test")
 			require.NoError(t, err)
@@ -85,10 +91,14 @@ func TestRobotListLimitIsBounded(t *testing.T) {
 				require.NoError(t, err)
 			}
 
-			require.Equal(t, 1, list(t, -1))
-			require.Equal(t, 1, list(t, 0))
-			require.Equal(t, 2, list(t, 2))
-			require.GreaterOrEqual(t, list(t, 1000), 3)
+			for limit, want := range map[int]int{-1: 1, 0: 1, 2: 2} {
+				returned, total := list(t, limit)
+				require.Equal(t, want, returned)
+				require.GreaterOrEqual(t, total, before+3)
+			}
+
+			returned, _ = list(t, 1000)
+			require.GreaterOrEqual(t, returned, 3)
 		}))
 	}))
 }

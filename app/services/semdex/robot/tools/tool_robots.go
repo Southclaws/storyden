@@ -197,7 +197,7 @@ func (rt *robotTools) ExecuteListRobots(ctx context.Context, args mcp.ToolRobotL
 
 	return &(mcp.ToolRobotListOutput{
 		Robots: items,
-		Total:  len(items),
+		Total:  result.Total,
 	}), nil
 }
 
