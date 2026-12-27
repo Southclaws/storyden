@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"testing"
 	"time"
 
@@ -39,7 +40,7 @@ func TestBindToolDefaultsMissingSchemas(t *testing.T) {
 	}
 
 	require.NotPanics(t, func() {
-		bindTool(server, tool)
+		bindTool(slog.New(slog.DiscardHandler), server, tool)
 	})
 }
 
@@ -61,7 +62,7 @@ func TestBindToolSetsMCPAudience(t *testing.T) {
 			return json.RawMessage(`{"ok":true}`), nil
 		},
 	}
-	bindTool(server, tool)
+	bindTool(slog.New(slog.DiscardHandler), server, tool)
 
 	clientTransport, serverTransport := sdkmcp.NewInMemoryTransports()
 	serverSession, err := server.Connect(t.Context(), serverTransport, nil)
@@ -192,11 +193,27 @@ func TestBindToolRejectsSuspendedAccountWithoutRequiredPermission(t *testing.T) 
 	assert.True(t, res.IsError)
 }
 
+func TestBindToolReturnsErrorWhenHandlerPanics(t *testing.T) {
+	tool := &robot_tools.Tool{
+		Definition: &storydenmcp.ToolDefinition{Name: "panicking_tool"},
+		Handler: func(context.Context, json.RawMessage) (json.RawMessage, error) {
+			panic("secret detail")
+		},
+	}
+
+	res := callBoundTool(t, t.Context(), tool)
+
+	require.True(t, res.IsError)
+	text := res.Content[0].(*sdkmcp.TextContent).Text
+	assert.Contains(t, text, "panicking_tool")
+	assert.NotContains(t, text, "secret detail")
+}
+
 func callBoundTool(t *testing.T, ctx context.Context, tool *robot_tools.Tool) *sdkmcp.CallToolResult {
 	t.Helper()
 
 	server := sdkmcp.NewServer(&sdkmcp.Implementation{Name: "test", Version: "v1"}, nil)
-	bindTool(server, tool)
+	bindTool(slog.New(slog.DiscardHandler), server, tool)
 
 	clientTransport, serverTransport := sdkmcp.NewInMemoryTransports()
 	serverSession, err := server.Connect(ctx, serverTransport, nil)

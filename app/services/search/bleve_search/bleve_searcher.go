@@ -149,6 +149,7 @@ func (s *BleveSearcher) processResults(ctx context.Context, result *bleve.Search
 	return &pagination.Result[datagraph.Item]{
 		Size:        p.Size(),
 		Results:     int(result.Total),
+		Total:       int(result.Total),
 		TotalPages:  totalPages,
 		CurrentPage: p.PageOneIndexed(),
 		NextPage:    nextPage,

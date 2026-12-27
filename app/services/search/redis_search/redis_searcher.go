@@ -228,6 +228,7 @@ func (s *RedisSearcher) Search(ctx context.Context, q string, p pagination.Param
 	return &pagination.Result[datagraph.Item]{
 		Size:        p.Size(),
 		Results:     int(total),
+		Total:       int(total),
 		TotalPages:  totalPages,
 		CurrentPage: p.PageOneIndexed(),
 		NextPage:    nextPage,

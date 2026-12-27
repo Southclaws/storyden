@@ -104,6 +104,7 @@ func (s *ParallelSearcher) Search(ctx context.Context, q string, p pagination.Pa
 		return &pagination.Result[datagraph.Item]{
 			Size:        p.Size(),
 			Results:     acc.Results + prev.Results,
+			Total:       acc.Total + prev.Total,
 			TotalPages:  totalPages,
 			CurrentPage: p.PageOneIndexed(),
 			NextPage:    nextPage,
@@ -112,6 +113,7 @@ func (s *ParallelSearcher) Search(ctx context.Context, q string, p pagination.Pa
 	}, &pagination.Result[datagraph.Item]{
 		Size:        0,
 		Results:     0,
+		Total:       0,
 		TotalPages:  0,
 		CurrentPage: 0,
 		NextPage:    opt.NewEmpty[int](),

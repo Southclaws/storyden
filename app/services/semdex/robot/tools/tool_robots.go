@@ -25,6 +25,11 @@ import (
 	"github.com/Southclaws/storyden/lib/mcp"
 )
 
+const (
+	defaultRobotListLimit = 20
+	maxRobotListLimit     = 100
+)
+
 type robotTools struct {
 	logger           *slog.Logger
 	robotQuerier     *robot_querier.Querier
@@ -168,12 +173,12 @@ func (rt *robotTools) newRobotListTool() *Tool {
 }
 
 func (rt *robotTools) ExecuteListRobots(ctx context.Context, args mcp.ToolRobotListInput) (*mcp.ToolRobotListOutput, error) {
-	limit := uint(20)
+	limit := defaultRobotListLimit
 	if args.Limit != nil {
-		limit = uint(*args.Limit)
+		limit = min(max(*args.Limit, 1), maxRobotListLimit)
 	}
 
-	params := pagination.NewPageParams(1, limit)
+	params := pagination.NewPageParams(1, uint(limit))
 
 	result, err := rt.robotQuerier.List(ctx, params)
 	if err != nil {
@@ -192,7 +197,7 @@ func (rt *robotTools) ExecuteListRobots(ctx context.Context, args mcp.ToolRobotL
 
 	return &(mcp.ToolRobotListOutput{
 		Robots: items,
-		Total:  len(items),
+		Total:  result.Total,
 	}), nil
 }
 

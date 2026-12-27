@@ -21,6 +21,7 @@ type Parameters struct {
 type Result[T any] struct {
 	Size        int
 	Results     int
+	Total       int
 	TotalPages  int
 	CurrentPage int
 	NextPage    opt.Optional[int]
@@ -98,6 +99,7 @@ func NewPageResult[T any](p Parameters, total int, r []T) Result[T] {
 	return Result[T]{
 		Size:        int(p.size),
 		Results:     results,
+		Total:       total,
 		TotalPages:  totalPages,
 		CurrentPage: int(p.page),
 		NextPage:    nextPage,
@@ -109,6 +111,7 @@ func ConvertPageResult[F, T any](f Result[F], t []T) Result[T] {
 	return Result[T]{
 		Size:        f.Size,
 		Results:     f.Results,
+		Total:       f.Total,
 		TotalPages:  f.TotalPages,
 		CurrentPage: f.CurrentPage,
 		NextPage:    f.NextPage,
