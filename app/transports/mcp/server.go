@@ -3,8 +3,10 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"runtime/debug"
 	"strings"
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -71,7 +73,7 @@ func MountMCP(
 				continue
 			}
 
-			bindTool(mcpServer, t)
+			bindTool(logger, mcpServer, t)
 		}
 
 		// Each call must use the current HTTP request's session permissions.
@@ -103,9 +105,8 @@ func MountMCP(
 
 // bindTool registers a robot tool with the MCP server using the tool's schema
 // definition and Handler function.
-func bindTool(s *sdkmcp.Server, t *robot_tools.Tool) {
+func bindTool(logger *slog.Logger, s *sdkmcp.Server, t *robot_tools.Tool) {
 	def := t.Definition
-	handler := t.Handler
 
 	s.AddTool(&sdkmcp.Tool{
 		Name:         def.Name,
@@ -134,7 +135,7 @@ func bindTool(s *sdkmcp.Server, t *robot_tools.Tool) {
 			args = json.RawMessage(`{}`)
 		}
 
-		result, err := handler(ctx, args)
+		result, err := callToolHandler(ctx, logger, t, args)
 		if err != nil {
 			res := &sdkmcp.CallToolResult{}
 			res.SetError(err)
@@ -154,6 +155,26 @@ func bindTool(s *sdkmcp.Server, t *robot_tools.Tool) {
 			StructuredContent: structured,
 		}, nil
 	})
+}
+
+// callToolHandler runs a tool's Handler and turns a panic into an error. The MCP
+// SDK runs each call in its own goroutine, which the HTTP middleware's recovery
+// does not cover, so without this a panic would stop the whole process.
+func callToolHandler(ctx context.Context, logger *slog.Logger, t *robot_tools.Tool, args json.RawMessage) (result json.RawMessage, err error) {
+	defer func() {
+		if recovery := recover(); recovery != nil {
+			logger.Error("mcp tool panic",
+				slog.String("tool", t.Definition.Name),
+				slog.Any("error", recovery),
+				slog.String("trace", string(debug.Stack())),
+			)
+
+			result = nil
+			err = fmt.Errorf("internal error in tool %s", t.Definition.Name)
+		}
+	}()
+
+	return t.Handler(ctx, args)
 }
 
 func shouldExportTool(t *robot_tools.Tool) bool {
