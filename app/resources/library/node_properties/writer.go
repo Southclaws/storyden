@@ -12,10 +12,12 @@ import (
 	"github.com/rs/xid"
 	"github.com/samber/lo"
 
+	"github.com/Southclaws/storyden/app/resources/account"
 	"github.com/Southclaws/storyden/app/resources/library"
 	"github.com/Southclaws/storyden/app/resources/library/node_cache"
 	"github.com/Southclaws/storyden/internal/ent"
 	"github.com/Southclaws/storyden/internal/ent/node"
+	"github.com/Southclaws/storyden/internal/ent/predicate"
 	"github.com/Southclaws/storyden/internal/ent/propertyschemafield"
 	"github.com/Southclaws/storyden/internal/infrastructure/pubsub"
 	"github.com/Southclaws/storyden/lib/plugin/rpc"
@@ -50,6 +52,46 @@ type SchemaFieldMutation struct {
 }
 
 type FieldSchemaMutations []*SchemaFieldMutation
+
+// Pages keep their schema when moved, so ownership follows the schema, not just the tree.
+func (w *SchemaWriter) HasForeignPages(ctx context.Context, accountID account.AccountID, scope predicate.Node) (bool, error) {
+	schemaIDs := []xid.ID{}
+	err := w.db.Node.Query().
+		Where(scope, node.PropertySchemaIDNotNil()).
+		Unique(true).
+		Select(node.FieldPropertySchemaID).
+		Scan(ctx, &schemaIDs)
+	if err != nil {
+		return false, fault.Wrap(err, fctx.With(ctx))
+	}
+
+	foreign, err := w.db.Node.Query().
+		Where(
+			node.Or(scope, node.PropertySchemaIDIn(schemaIDs...)),
+			node.AccountIDNEQ(xid.ID(accountID)),
+			node.Not(node.HasParentWith(node.AccountID(xid.ID(accountID)))),
+		).
+		Exist(ctx)
+	if err != nil {
+		return false, fault.Wrap(err, fctx.With(ctx))
+	}
+
+	return foreign, nil
+}
+
+func PageAndSiblings(n *library.Node) predicate.Node {
+	self := node.ID(xid.ID(n.Mark.ID()))
+	parent, ok := n.Parent.Get()
+	if !ok {
+		return self
+	}
+
+	return node.Or(self, node.ParentNodeID(xid.ID(parent.Mark.ID())))
+}
+
+func Children(n *library.Node) predicate.Node {
+	return node.ParentNodeID(xid.ID(n.Mark.ID()))
+}
 
 func (w SchemaWriter) CreateForNode(ctx context.Context, nodeID library.NodeID, schemas FieldSchemaMutations) (*library.PropertySchema, error) {
 	node, err := w.db.Node.Get(ctx, xid.ID(nodeID))
