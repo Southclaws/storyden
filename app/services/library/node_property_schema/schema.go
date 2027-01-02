@@ -69,6 +69,10 @@ func (u *Updater) UpdateChildren(ctx context.Context, qk library.QueryKey, schem
 		return nil, fault.Wrap(err, fctx.With(ctx))
 	}
 
+	if err := Authorise(ctx, u.nsr, node_properties.Children(n)); err != nil {
+		return nil, fault.Wrap(err, fctx.With(ctx))
+	}
+
 	schema, err := u.nsr.UpdateChildren(ctx, qk, schemas)
 	if err != nil {
 		return nil, fault.Wrap(err, fctx.With(ctx))
@@ -100,6 +104,10 @@ func (u *Updater) UpdateSiblings(ctx context.Context, qk library.QueryKey, schem
 	}
 
 	if err := u.guardVersionedMutation(ctx, qk); err != nil {
+		return nil, fault.Wrap(err, fctx.With(ctx))
+	}
+
+	if err := Authorise(ctx, u.nsr, node_properties.PageAndSiblings(n)); err != nil {
 		return nil, fault.Wrap(err, fctx.With(ctx))
 	}
 

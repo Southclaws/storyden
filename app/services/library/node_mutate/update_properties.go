@@ -13,6 +13,7 @@ import (
 
 	"github.com/Southclaws/storyden/app/resources/library"
 	"github.com/Southclaws/storyden/app/resources/library/node_properties"
+	"github.com/Southclaws/storyden/app/services/library/node_property_schema"
 )
 
 func (s *Manager) applyPropertyMutations(ctx context.Context, n *library.Node, properties library.PropertyMutationList) (*library.PropertyTable, error) {
@@ -21,6 +22,16 @@ func (s *Manager) applyPropertyMutations(ctx context.Context, n *library.Node, p
 	migration, err := schema.Schema.Split(properties)
 	if err != nil {
 		return nil, fault.Wrap(err, fctx.With(ctx))
+	}
+
+	changesSchema := len(migration.NewProps) > 0 ||
+		len(migration.RemovedProps) > 0 ||
+		lo.SomeBy(migration.ExistingProps, func(pm *library.ExistingPropertyMutation) bool { return pm.IsSchemaChanged })
+
+	if hasSchema && changesSchema {
+		if err := node_property_schema.Authorise(ctx, s.schemaWriter, node_properties.PageAndSiblings(n)); err != nil {
+			return nil, fault.Wrap(err, fctx.With(ctx))
+		}
 	}
 
 	if !hasSchema {
